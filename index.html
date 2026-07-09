@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cazador bigotes - Crear cuenta</title>
+    <link rel="stylesheet" href="Styles.css">
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+    <main class="page">
+        <div class="card">
+            <h1>Cazador bigotes</h1>
+            <h2>Crear cuenta</h2>
+            <p class="intro">Usa el botón de Google para iniciar sesión y luego completa los datos de tu cuenta.</p>
+            <div id="g_id_signin" data-client-id="386004365507-qcig8mr1hpo35frofoeafr23b7pke6lm.apps.googleusercontent.com"></div>
+
+            <div id="user-profile" class="user-profile hidden">
+                <img id="user-pic" class="user-pic" src="" alt="Foto de usuario">
+                <div>
+                    <p id="user-name" class="user-name"></p>
+                    <p id="user-email" class="user-email"></p>
+                </div>
+            </div>
+            <form id="createAccountForm" class="account-form hidden" novalidate>
+                <label for="gmailEmail">Gmail</label>
+                <input type="email" id="gmailEmail" name="gmailEmail" readonly>
+
+                <label for="username">Nombre de usuario</label>
+                <input type="text" id="username" name="username" placeholder="Escribe tu nombre de usuario" required>
+
+                <label for="password">Contraseña</label>
+                <input type="password" id="password" name="password" placeholder="Crea una contraseña" required>
+
+                <label for="confirmPassword">Confirmar contraseña</label>
+                <input type="password" id="confirmPassword" name="confirmPassword" placeholder="Confirma tu contraseña" required>
+
+                <button type="submit" class="submit-button">Finalizar registro</button>
+                <p id="error" class="error"></p>
+                <p id="successMessage" class="success-message"></p>
+            </form>
+        </div>
+    </main>
+    <script>
+        function handleCredentialResponse(response) {
+            const responsePayload = decodeJwtResponse(response.credential);
+
+            currentGoogleEmail = responsePayload.email;
+            currentGoogleName = responsePayload.name;
+            gmailEmailInput.value = currentGoogleEmail;
+
+            document.getElementById('g_id_signin').style.display = 'none';
+            document.getElementById('user-profile').style.display = 'flex';
+            document.getElementById('user-name').innerText = 'Hola, ' + responsePayload.name;
+            document.getElementById('user-email').innerText = responsePayload.email;
+            document.getElementById('user-pic').src = responsePayload.picture;
+
+            document.getElementById('createAccountForm').classList.remove('hidden');
+        }
+
+        function decodeJwtResponse(token) {
+            const base64Url = token.split('.')[1];
+            const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+            const jsonPayload = decodeURIComponent(window.atob(base64).split('').map(function(c) {
+                return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+            }).join(''));
+
+            return JSON.parse(jsonPayload);
+        }
+
+        let currentGoogleEmail = '';
+        let currentGoogleName = '';
+
+        window.onload = function() {
+            const clientIdElement = document.getElementById('g_id_signin');
+            const clientId = clientIdElement.dataset.clientId;
+
+            if (!clientId) {
+                console.error('Google client ID no encontrado en data-client-id');
+                return;
+            }
+
+            google.accounts.id.initialize({
+                client_id: clientId,
+                callback: handleCredentialResponse
+            });
+            google.accounts.id.renderButton(
+                clientIdElement,
+                { theme: 'outline', size: 'large', text: 'signin_with', width: '320' }
+            );
+            google.accounts.id.prompt();
+        };
+
+        function getStoredUsers() {
+            return JSON.parse(localStorage.getItem('cazadorBigotesUsers') || '[]');
+        }
+
+        function storeUser(username, email, name) {
+            const users = getStoredUsers();
+            users.push({ username, email, name });
+            localStorage.setItem('cazadorBigotesUsers', JSON.stringify(users));
+        }
+
+        const form = document.getElementById('createAccountForm');
+        const error = document.getElementById('error');
+        const successMessage = document.getElementById('successMessage');
+        const gmailEmailInput = document.getElementById('gmailEmail');
+
+        form.addEventListener('submit', (event) => {
+            event.preventDefault();
+            error.textContent = '';
+            successMessage.textContent = '';
+            const username = form.username.value.trim();
+            const password = form.password.value;
+            const confirmPassword = form.confirmPassword.value;
+            const users = getStoredUsers();
+
+            if (!currentGoogleEmail) {
+                error.textContent = 'Primero inicia sesión con Google.';
+                return;
+            }
+            if (!username || !password || !confirmPassword) {
+                error.textContent = 'Completa todos los campos.';
+                return;
+            }
+            if (users.some(user => user.username === username.toLowerCase())) {
+                error.textContent = 'Este nombre de usuario ya está usado.';
+                return;
+            }
+            if (users.some(user => user.email === currentGoogleEmail.toLowerCase())) {
+                error.textContent = 'Ya existe una cuenta vinculada a este Gmail.';
+                return;
+            }
+            if (password !== confirmPassword) {
+                error.textContent = 'Las contraseñas no coinciden.';
+                return;
+            }
+
+            storeUser(username.toLowerCase(), currentGoogleEmail.toLowerCase(), currentGoogleName);
+            successMessage.textContent = 'Cuenta creada con éxito para ' + username + '!';
+            form.reset();
+            gmailEmailInput.value = currentGoogleEmail;
+        });
+    </script>
+</body>
+</html>
